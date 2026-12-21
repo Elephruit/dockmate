@@ -17,8 +17,8 @@ Choose **Auto-off when docked** to switch off the built-in display when an
 external monitor is ready. Choose **Launch at login** to start DockMate
 automatically. Approve it in Login Items if macOS asks.
 
-The download is ad hoc signed and has not been notarized by Apple. macOS may
-block the first launch. On a managed Mac, ask IT to approve the app if needed.
+Apple notarized this download. macOS identifies the developer as **Moo Cow Games LLC**.
+On a managed Mac, your IT department may still need to approve the app.
 
 ## Behavior and system access
 
