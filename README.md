@@ -1,13 +1,13 @@
-# DockMate 0.2.2
+# DockMate
 
 A menu bar utility for an open MacBook with external monitors.
 Copyright © 2026 Moo Cow Games LLC. All rights reserved.
 
 ## Install DockMate
 
-**[Download DockMate 0.2.2 for Apple silicon](https://github.com/Elephruit/dockmate/releases/download/v0.2.2/DockMate-0.2.2-macOS-arm64.zip)** · macOS 13 or later
+**[Download the latest DockMate for Apple silicon](https://github.com/Elephruit/dockmate/releases/latest)** · macOS 13 or later
 
-The ZIP contains the compiled app. No Terminal commands or Xcode required.
+Choose the **DockMate macOS arm64 ZIP** under Assets. The ZIP contains the compiled app. No Terminal commands or Xcode required.
 
 1. Double-click the ZIP to extract **DockMate.app**.
 2. Quit any running copy of DockMate, then drag the app into **Applications**.
@@ -89,3 +89,19 @@ The installed executable accepts `--login-status`, `--enable-login` and
 `--disable-login`.
 
 </details>
+
+## Releasing from the signing Mac
+
+Update both version fields in Resources/Info.plist, commit and push to main.
+Run `./scripts/release.sh --publish` from that clean checkout. Use
+`./scripts/release.sh --package` to produce a verified ZIP locally without publishing.
+Creating a release manually on GitHub bypasses this process.
+
+The Apple silicon Mac needs Xcode, the Moo Cow Games LLC Developer ID Application
+identity in Keychain, a validated `notarytool` profile named `DockMate`, and
+GitHub CLI access to publish releases. Keep all credentials in Keychain.
+
+The script tests a clean copy of the commit, signs with the hardened runtime
+and a secure timestamp, waits for Apple, attaches the ticket and checks the
+extracted ZIP with Gatekeeper. Publication requires an unused version tag.
+The script downloads the published ZIP and compares it with the verified copy.

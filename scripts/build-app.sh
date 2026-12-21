@@ -10,8 +10,10 @@ cp "$bin_dir/DockMate" "$app_path/Contents/MacOS/DockMate"
 cp Resources/Info.plist "$app_path/Contents/Info.plist"
 cp Resources/AppIcon.icns Resources/MenuBarIcon.png Resources/MenuBarIcon@2x.png "$app_path/Contents/Resources/"
 plutil -lint "$app_path/Contents/Info.plist"
-# Ad-hoc signing is sufficient for this local personal build. For distribution,
-# use a Developer ID identity and notarize the resulting bundle.
-codesign --force --sign "${DOCKMATE_SIGN_IDENTITY:--}" "$app_path"
+if [[ -n "${DOCKMATE_SIGN_IDENTITY:-}" && "$DOCKMATE_SIGN_IDENTITY" != "-" ]]; then
+    codesign --force --options runtime --timestamp --sign "$DOCKMATE_SIGN_IDENTITY" "$app_path"
+else
+    codesign --force --sign - "$app_path"
+fi
 codesign --verify --strict "$app_path"
 printf 'Built %s\n' "$app_path"
