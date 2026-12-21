@@ -32,11 +32,20 @@ let white = NSColor(srgbRed: 0.96, green: 0.99, blue: 1, alpha: 1)
 
 func drawAppIcon() {
     rounded(NSRect(x: 64, y: 64, width: 896, height: 896), radius: 200, color: navy)
-    // One monitor outline, no extra symbols or detail.
+    // Elephruit monitor and leaf.
     rounded(NSRect(x: 488, y: 292, width: 48, height: 118), radius: 8, color: white)
     rounded(NSRect(x: 396, y: 272, width: 232, height: 40), radius: 20, color: white)
     rounded(NSRect(x: 216, y: 380, width: 592, height: 372), radius: 36, color: white)
     rounded(NSRect(x: 256, y: 420, width: 512, height: 292), radius: 8, color: navy)
+    let leaf = NSBezierPath()
+    leaf.move(to: NSPoint(x: 414, y: 464))
+    leaf.curve(to: NSPoint(x: 628, y: 666),
+               controlPoint1: NSPoint(x: 374, y: 592), controlPoint2: NSPoint(x: 500, y: 674))
+    leaf.curve(to: NSPoint(x: 414, y: 464),
+               controlPoint1: NSPoint(x: 662, y: 538), controlPoint2: NSPoint(x: 550, y: 446))
+    leaf.close()
+    NSColor(srgbRed: 0.34, green: 0.82, blue: 0.60, alpha: 1).setFill()
+    leaf.fill()
 }
 
 for points in [16, 32, 128, 256, 512] {

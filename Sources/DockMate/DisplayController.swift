@@ -49,7 +49,10 @@ final class DisplayController {
     func setAutomatic(_ enabled: Bool) {
         defaults.set(enabled, forKey: "autoOffWhenDocked")
         if enabled { keepOff() }
-        else if disabledByApp { requestRestore() }
+        else if disabledByApp {
+            requestRestore()
+            return
+        }
         refresh()
     }
 
@@ -130,9 +133,13 @@ final class DisplayController {
         let stable = filter.accept(sample, at: now)
         guard let sample else { return }
         if !sample.panelOn { offAttempts = 0 }
-        if stable {
-            power.update(docked: sample.connected > 0)
-            onDock?(sample.connected > 0)
+
+        // A settings write must never delay the first unplug recovery attempt.
+        defer {
+            if stable {
+                power.update(docked: sample.connected > 0)
+                onDock?(sample.connected > 0)
+            }
         }
         let action = sample.action(owned: disabledByApp, automatic: automatic && isSupported,
                                    restoring: restoring)
@@ -144,7 +151,10 @@ final class DisplayController {
             nextAttempt = now + 1
             do { try restore() } catch {
                 lastError = error.localizedDescription
-                if sample.connected == 0 && hardware.builtInID == nil { power.recoverPanel() }
+                if sample.connected == 0 && hardware.builtInID == nil {
+                    power.update(docked: false)
+                    power.recoverPanel()
+                }
             }
         case .clearRecovery: finishRestore()
         case .disable:

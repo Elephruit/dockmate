@@ -5,7 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let scroll = ScrollController()
     private let displays = DisplayController()
-    private var docked = false
+    private var docked: Bool?
     private let panel = DockPanel()
     private let popover = NSPopover()
 
@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         displays.onChange = { [weak self] in self?.refreshPanel() }
         displays.onDock = { [weak self] docked in
             guard let self else { return }
+            guard self.scroll.available else { return }
             let previous = self.scroll.errorMessage
             if self.docked != docked || previous != nil || self.scroll.reversed != (docked && self.scroll.enabled) {
                 self.docked = docked
@@ -80,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleScroll() {
         scroll.enabled.toggle()
-        scroll.update(docked: docked)
+        scroll.update(docked: docked ?? false)
         refreshPanel()
     }
 
@@ -92,8 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleDisplay() {
         do {
             if displays.disabledByApp || displays.state?.panelOn == false {
-                if displays.automatic { displays.setAutomatic(false) }
-                else { displays.requestRestore() }
+                displays.setAutomatic(false)
+                if !displays.disabledByApp && displays.state?.panelOn == false { displays.requestRestore() }
             }
             else { try displays.turnOff() }
         } catch { alert("Display change failed", error.localizedDescription) }
@@ -155,7 +156,9 @@ if let index = CommandLine.arguments.firstIndex(of: "--preview-panel") {
     catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
 } else if CommandLine.arguments.contains("--restore-display") {
     do {
-        try DisplayController().restore()
+        let displays = DisplayController()
+        if displays.automatic { displays.setAutomatic(false) }
+        try displays.restore()
         print("Built-in display enabled.")
     } catch {
         fputs("\(error.localizedDescription)\n", stderr)
