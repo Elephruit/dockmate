@@ -1,61 +1,56 @@
-import AppKit
-import ApplicationServices
+import Foundation
 import DockMateCore
 
+/// Update the live setting as well as the stored preference. No input interception.
 final class ScrollController {
-    private var tap: CFMachPort?
-    private var source: CFRunLoopSource?
-    private(set) var enabled = false
-    var onChange: (() -> Void)?
-    var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
-
-    @discardableResult
-    func start(prompt: Bool) -> Bool {
-        if prompt {
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            guard AXIsProcessTrustedWithOptions(options) else { return false }
-        } else if !AXIsProcessTrusted() { return false }
-        if let tap {
-            enabled = true
-            CGEvent.tapEnable(tap: tap, enable: true)
-            return isRunning
-        }
-        let mask = CGEventMask(1) << CGEventType.scrollWheel.rawValue
-        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
-            options: .defaultTap, eventsOfInterest: mask, callback: scrollCallback,
-            userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
-        guard let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, created, 0) else {
-            CFMachPortInvalidate(created)
-            return false
-        }
-        tap = created
-        source = runLoopSource
-        enabled = true
-        CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-        CGEvent.tapEnable(tap: created, enable: true)
-        return true
+    private typealias Get = @convention(c) () -> Bool
+    private typealias Set = @convention(c) (Bool) -> Void
+    private let defaults = UserDefaults.standard
+    private let policy: ScrollPolicy?
+    private(set) var errorMessage: String?
+    var available: Bool { policy != nil }
+    var reversed: Bool { policy?.original != nil && errorMessage == nil }
+    var enabled: Bool {
+        get { defaults.bool(forKey: "reverseScrollWhenDocked") }
+        set { defaults.set(newValue, forKey: "reverseScrollWhenDocked") }
     }
 
-    func stop() {
-        enabled = false
-        if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        tap = nil
-        source = nil
-    }
-
-    func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if enabled, let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            DispatchQueue.main.async { [weak self] in self?.onChange?() }
-        } else if enabled && ScrollPolicy.shouldReverse(event) {
-            ScrollPolicy.reverse(event)
+    init() {
+        defaults.register(defaults: ["reverseScrollWhenDocked": true])
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/PreferencePanesSupport.framework/PreferencePanesSupport", RTLD_LAZY),
+              let getter = dlsym(handle, "swipeScrollDirection"),
+              let setter = dlsym(handle, "setSwipeScrollDirection") else {
+            policy = nil
+            return
         }
-        return Unmanaged.passUnretained(event)
+        let read = unsafeBitCast(getter, to: Get.self)
+        let apply = unsafeBitCast(setter, to: Set.self)
+        let key = "scrollOriginalDirection"
+        policy = ScrollPolicy(original: defaults.object(forKey: key) as? Bool, read: { read() },
+            write: { natural in
+                CFPreferencesSetValue("com.apple.swipescrolldirection" as CFString,
+                    natural ? kCFBooleanTrue : kCFBooleanFalse, kCFPreferencesAnyApplication,
+                    kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+                apply(natural)
+                guard CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser,
+                                               kCFPreferencesAnyHost) else {
+                    throw Failure("Could not save Natural Scrolling.")
+                }
+                DistributedNotificationCenter.default().postNotificationName(
+                    Notification.Name("SwipeScrollDirectionDidChangeNotification"),
+                    object: nil, userInfo: nil, deliverImmediately: true)
+            }, save: { [defaults] value in
+                defaults.set(value, forKey: key)
+                guard defaults.synchronize() else { throw Failure("Could not save scroll recovery settings.") }
+            })
     }
-}
 
-private let scrollCallback: CGEventTapCallBack = { _, type, event, context in
-    guard let context else { return Unmanaged.passUnretained(event) }
-    return Unmanaged<ScrollController>.fromOpaque(context).takeUnretainedValue().handle(type, event)
+    func update(docked: Bool) {
+        do {
+            try policy?.update(docked: enabled && docked)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not change Natural Scrolling. DockMate will retry."
+        }
+    }
 }

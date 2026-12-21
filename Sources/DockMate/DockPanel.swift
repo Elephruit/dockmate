@@ -4,6 +4,8 @@ struct PanelState {
     var externalCount = 0
     var reverseMouse = false
     var scrollRunning = false
+    var automatic = false
+    var scrollAvailable = true
     var builtInOn = true
     var displayAvailable = true
     var canChangeDisplay = false
@@ -19,7 +21,7 @@ final class DockPanel: NSViewController {
     var onScroll: (() -> Void)?
     var onDisplay: (() -> Void)?
     var onKeepOff: (() -> Void)?
-    var onAccessibility: (() -> Void)?
+    var onAutomatic: (() -> Void)?
     var onRecovery: (() -> Void)?
     var onLogin: (() -> Void)?
     var onLoginSettings: (() -> Void)?
@@ -30,12 +32,12 @@ final class DockPanel: NSViewController {
     private let connection = DockPanel.label("", size: 11, color: .secondaryLabelColor)
     private let mouseSwitch = NSSwitch()
     private let displaySwitch = NSSwitch()
-    private let mouseDetail = DockPanel.label("Trackpad stays unchanged", size: 11, color: .secondaryLabelColor)
+    private let mouseDetail = DockPanel.label("Mouse and trackpad", size: 11, color: .secondaryLabelColor)
     private let displayDetail = DockPanel.label("", size: 11, color: .secondaryLabelColor)
-    private let permission = NSButton(title: "Allow Accessibility access…", target: nil, action: nil)
+    private let automatic = NSButton(checkboxWithTitle: "Auto-off when docked", target: nil, action: nil)
     private let keepOff = NSButton(title: "Keep display off", target: nil, action: nil)
     private let trial = DockPanel.label("Confirm within 15 seconds, or the screen returns.", size: 11, color: .secondaryLabelColor)
-    private let recovery = NSButton(title: "Display recovery needs attention…", target: nil, action: nil)
+    private let recovery = NSButton(title: "DockMate needs attention…", target: nil, action: nil)
     private let login = NSButton(checkboxWithTitle: "Launch at login", target: nil, action: nil)
     private let loginApproval = NSButton(title: "Approve in Login Items…", target: nil, action: nil)
 
@@ -67,7 +69,7 @@ final class DockPanel: NSViewController {
         controls.alignment = .leading
         controls.wantsLayer = true
         controls.layer?.cornerRadius = 10
-        controls.addArrangedSubview(row(symbol: "computermouse", title: "Reverse mouse scrolling",
+        controls.addArrangedSubview(row(symbol: "computermouse", title: "Reverse when docked",
                                         detail: mouseDetail, control: mouseSwitch))
         let line = divider()
         controls.addArrangedSubview(line)
@@ -75,12 +77,14 @@ final class DockPanel: NSViewController {
         controls.addArrangedSubview(row(symbol: "laptopcomputer", title: "Built-in display",
                                         detail: displayDetail, control: displaySwitch))
         add(controls)
+        wire(automatic, #selector(automaticChanged))
+        add(automatic)
 
         wire(mouseSwitch, #selector(scrollChanged))
-        mouseSwitch.setAccessibilityLabel("Reverse mouse scrolling")
+        mouseSwitch.setAccessibilityLabel("Reverse when docked")
         wire(displaySwitch, #selector(displayChanged))
         displaySwitch.setAccessibilityLabel("Built-in display on")
-        for (button, action) in [(permission, #selector(openAccessibility)),
+        for (button, action) in [
             (recovery, #selector(openRecovery)), (loginApproval, #selector(openLoginSettings))] {
             button.bezelStyle = .inline
             button.font = .systemFont(ofSize: 11)
@@ -111,14 +115,15 @@ final class DockPanel: NSViewController {
         connection.stringValue = state.externalCount == 0 ? "No external displays connected"
             : "\(state.externalCount) external display\(state.externalCount == 1 ? "" : "s") connected"
         mouseSwitch.state = state.reverseMouse ? .on : .off
-        mouseDetail.stringValue = state.reverseMouse && !state.scrollRunning
-            ? "Accessibility access needed" : "Trackpad stays unchanged"
-        mouseDetail.textColor = state.reverseMouse && !state.scrollRunning ? .systemOrange : .secondaryLabelColor
-        permission.isHidden = !state.reverseMouse || state.scrollRunning
+        automatic.state = state.automatic ? .on : .off
+        automatic.isEnabled = state.displayAvailable || state.automatic
+        mouseSwitch.isEnabled = state.scrollAvailable
+        mouseDetail.stringValue = !state.scrollAvailable ? "Unavailable on this Mac"
+            : state.scrollRunning ? "Mouse + trackpad · reversed" : "Mouse + trackpad · original"
         displaySwitch.state = state.builtInOn ? .on : .off
         displaySwitch.isEnabled = state.canChangeDisplay
         if let _ = state.recoveryError {
-            displayDetail.stringValue = "Try turning the display back on"
+            displayDetail.stringValue = "Open warning for details"
         } else if !state.displayAvailable {
             displayDetail.stringValue = "Unavailable on this Mac"
         } else if !state.builtInOn {
@@ -208,7 +213,7 @@ final class DockPanel: NSViewController {
     @objc private func scrollChanged() { onScroll?() }
     @objc private func displayChanged() { onDisplay?() }
     @objc private func keepDisplayOff() { onKeepOff?() }
-    @objc private func openAccessibility() { onAccessibility?() }
+    @objc private func automaticChanged() { onAutomatic?() }
     @objc private func openRecovery() { onRecovery?() }
     @objc private func loginChanged() { onLogin?() }
     @objc private func openLoginSettings() { onLoginSettings?() }

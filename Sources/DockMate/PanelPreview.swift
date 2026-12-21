@@ -10,7 +10,7 @@ func renderPanelPreviews(to directory: URL) throws {
         ("connected", PanelState(externalCount: 2, reverseMouse: true, scrollRunning: true,
                                  canChangeDisplay: true)),
         ("undocked", PanelState()),
-        ("permission", PanelState(externalCount: 1, reverseMouse: true, canChangeDisplay: true)),
+        ("automatic", PanelState(externalCount: 1, reverseMouse: true, scrollRunning: true, automatic: true, builtInOn: false, canChangeDisplay: true)),
         ("trial", PanelState(externalCount: 1, reverseMouse: true, scrollRunning: true,
                              builtInOn: false, canChangeDisplay: true, confirmingDisplay: true)),
         ("recovery", PanelState(externalCount: 1, builtInOn: false, canChangeDisplay: true,

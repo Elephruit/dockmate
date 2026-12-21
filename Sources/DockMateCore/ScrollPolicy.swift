@@ -1,38 +1,36 @@
-import CoreGraphics
+/// Persist the baseline before the first change. Only clear it after a verified restore.
+public final class ScrollPolicy {
+    public private(set) var original: Bool?
+    private let read: () throws -> Bool
+    private let write: (Bool) throws -> Void
+    private let save: (Bool?) throws -> Void
 
-public enum ScrollPolicy {
-    public static func shouldReverse(_ event: CGEvent) -> Bool {
-        // Wheel mice emit discrete events. Trackpads and touch mice emit continuous
-        // events; leave those alone to preserve the user's trackpad preference.
-        event.type == .scrollWheel
-            && event.getIntegerValueField(.scrollWheelEventIsContinuous) == 0
-            && event.getIntegerValueField(.scrollWheelEventScrollPhase) == 0
-            && event.getIntegerValueField(.scrollWheelEventMomentumPhase) == 0
-            && event.getIntegerValueField(.eventSourceUnixProcessID) == 0
+    public init(original: Bool?, read: @escaping () throws -> Bool,
+                write: @escaping (Bool) throws -> Void, save: @escaping (Bool?) throws -> Void) {
+        self.original = original
+        self.read = read
+        self.write = write
+        self.save = save
     }
 
-    public static func reverse(_ event: CGEvent) {
-        let lines: [CGEventField] = [
-            .scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2,
-            .scrollWheelEventDeltaAxis3
-        ]
-        let points: [CGEventField] = [.scrollWheelEventPointDeltaAxis1,
-            .scrollWheelEventPointDeltaAxis2, .scrollWheelEventPointDeltaAxis3]
-        let fixed: [CGEventField] = [.scrollWheelEventFixedPtDeltaAxis1,
-            .scrollWheelEventFixedPtDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis3]
-        // Quartz may recalculate sibling representations when a delta is set.
-        // Snapshot every original value before writing any field.
-        let lineValues = lines.map { event.getIntegerValueField($0) }
-        let pointValues = points.map { event.getIntegerValueField($0) }
-        let fixedValues = fixed.map { event.getDoubleValueField($0) }
-        for (field, value) in zip(lines, lineValues) {
-            event.setIntegerValueField(field, value: value == .min ? .max : -value)
+    public enum Error: Swift.Error { case unchanged }
+
+    public func update(docked: Bool) throws {
+        if !docked && original == nil { return }
+        let current = try read()
+        let baseline = original ?? current
+        if original == nil {
+            try save(baseline)
+            original = baseline
         }
-        for (field, value) in zip(fixed, fixedValues) {
-            event.setDoubleValueField(field, value: -value)
+        let target = docked ? !baseline : baseline
+        if current != target {
+            try write(target)
+            guard try read() == target else { throw Error.unchanged }
         }
-        for (field, value) in zip(points, pointValues) {
-            event.setIntegerValueField(field, value: value == .min ? .max : -value)
+        if !docked {
+            try save(nil)
+            original = nil
         }
     }
 }
