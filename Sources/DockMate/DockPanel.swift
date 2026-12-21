@@ -107,6 +107,10 @@ final class DockPanel: NSViewController {
         let footer = NSStackView(views: [login, NSView(), about, quit])
         footer.spacing = 12
         add(footer)
+        if let copyright = Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String {
+            column.setCustomSpacing(6, after: footer)
+            add(Self.label(copyright, size: 11, color: .secondaryLabelColor))
+        }
         update(PanelState())
     }
 

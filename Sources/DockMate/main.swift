@@ -114,12 +114,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func loginSettings() { SMAppService.openSystemSettingsLoginItems() }
     @objc private func about() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "Development"
+        let build = info["CFBundleVersion"] as? String ?? "local"
+        let copyright = info["NSHumanReadableCopyright"] as? String ?? ""
         alert("DockMate", """
-        Copyright © 2026 Moo Cow Games LLC. All rights reserved.
+        Version \(version) (\(build))
+        \(copyright)
 
         Reverse when docked changes scrolling for both mouse and trackpad. Auto-off switches off the built-in display. Both restore on unplug or quit.
-
-        macOS controls sleep and locking. DockMate never simulates user activity. Display and scrolling controls use private macOS interfaces.
         """)
     }
     @objc private func quit() { NSApp.terminate(nil) }
