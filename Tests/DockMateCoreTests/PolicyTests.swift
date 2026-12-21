@@ -2,6 +2,19 @@ import XCTest
 @testable import DockMateCore
 
 final class PolicyTests: XCTestCase {
+    func testLoginStaysVisibleThroughWakeAndLateLockNotification() {
+        var login = LoginGuard()
+        login.pause(at: 10)
+        XCTAssertFalse(login.allowsOff(sessionReady: true, at: 11))
+        login.setLocked(true, at: 12)
+        XCTAssertFalse(login.allowsOff(sessionReady: true, at: 80))
+        login.setLocked(false, at: 81)
+        XCTAssertFalse(login.allowsOff(sessionReady: true, at: 82))
+        XCTAssertFalse(login.allowsOff(sessionReady: false, at: 86))
+        XCTAssertFalse(login.allowsOff(sessionReady: true, at: 87))
+        XCTAssertTrue(login.allowsOff(sessionReady: true, at: 92))
+    }
+
     func testWakeAndPartialDisconnectRequireDrawableMonitor() {
         for owned in [true, false] {
             for count in [1, 2] {

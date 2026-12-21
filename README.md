@@ -1,4 +1,4 @@
-# DockMate 0.2.1
+# DockMate 0.2.2
 
 A menu bar utility for an open MacBook with external monitors.
 Copyright © 2026 Elephruit LLC. All rights reserved.
@@ -47,7 +47,9 @@ The build script accepts DOCKMATE_SIGN_IDENTITY. It does not notarize builds.
 - macOS controls idle sleep, display sleep and locking. DockMate never declares
   user activity or requests a wake. On last unplug it retries direct panel
   restoration until the display is online. If the Mac is asleep, recovery
-  resumes on normal wake. A locked Mac stays locked.
+  resumes on normal wake. DockMate temporarily re-enables its disabled panel
+  for sleep and login, then waits at least five seconds after wake or unlock
+  before reapplying shutoff. A locked Mac stays locked.
 - DockMate stores preferences and pending recovery in local.elephruit.DockMate.
   A one-second check covers missed display notifications. No scroll events or
   monitor history are recorded.

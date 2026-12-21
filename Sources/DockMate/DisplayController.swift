@@ -9,6 +9,15 @@ final class DisplayController {
     private var preview: Timer?
     private var observers: [NSObjectProtocol] = []
     private var sleeping = false
+    private var login = LoginGuard()
+    private var lockObservers: [NSObjectProtocol] = []
+
+    private var sessionReady: Bool {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+        return session["kCGSSessionOnConsoleKey"] as? Bool == true
+            && session["kCGSessionLoginDoneKey"] as? Bool == true
+            && session["CGSSessionScreenIsLocked"] as? Bool != true
+    }
     private var restoring = false
     private var nextAttempt: TimeInterval = 0
     private var offAttempts = 0
@@ -30,13 +39,29 @@ final class DisplayController {
         CGDisplayRegisterReconfigurationCallback(displayChanged, Unmanaged.passUnretained(self).toOpaque())
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
-                     NSWorkspace.screensDidWakeNotification] {
+                     NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 guard let self else { return }
-                self.sleeping = note.name == NSWorkspace.willSleepNotification
+                self.login.pause(at: self.now)
                 self.filter = DockFilter()
+                if note.name == NSWorkspace.willSleepNotification {
+                    self.sleeping = true
+                    self.prepareForLogin()
+                    return
+                }
+                if note.name == NSWorkspace.didWakeNotification { self.sleeping = false }
                 self.refresh()
             })
+        }
+        let distributed = DistributedNotificationCenter.default()
+        for (name, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
+            lockObservers.append(distributed.addObserver(forName: Notification.Name(name),
+                object: nil, queue: .main) { [weak self] _ in
+                    guard let self else { return }
+                    self.login.setLocked(locked, at: self.now)
+                    self.refresh()
+                })
         }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
         watchdog = timer
@@ -55,7 +80,8 @@ final class DisplayController {
     }
 
     func turnOff(manual: Bool = true) throws {
-        guard let current = hardware.snapshot(), current.canDisable,
+        guard !sleeping, login.allowsOff(sessionReady: sessionReady, at: now),
+              let current = hardware.snapshot(), current.canDisable,
               let id = hardware.builtInID else {
             throw Failure("Wait for an active external monitor before turning off the built-in display.")
         }
@@ -107,7 +133,14 @@ final class DisplayController {
         keepOff()
     }
 
-    func restore() throws {
+    // Keep the recovery marker during login so a confirmed manual choice survives wake.
+    private func prepareForLogin() {
+        guard disabledByApp, hardware.snapshot()?.panelOn == false else { return }
+        do { try enablePanel() }
+        catch { lastError = error.localizedDescription }
+    }
+
+    private func enablePanel() throws {
         if hardware.snapshot()?.panelOn != true {
             let saved = defaults.object(forKey: "builtInRecoveryID") as? NSNumber
             guard let id = hardware.builtInID ?? saved?.uint32Value else {
@@ -119,6 +152,11 @@ final class DisplayController {
                 throw Failure("Waiting for the built-in display to return.")
             }
         }
+        lastError = nil
+    }
+
+    func restore() throws {
+        try enablePanel()
         finishRestore()
     }
 
@@ -135,6 +173,14 @@ final class DisplayController {
         // A settings write must never delay the first unplug recovery attempt.
         defer {
             if stable { onDock?(sample.connected > 0) }
+        }
+        let allowed = login.allowsOff(sessionReady: sessionReady, at: now)
+        if !allowed && sample.connected > 0 && !restoring {
+            if disabledByApp && !sample.panelOn && now >= nextAttempt {
+                nextAttempt = now + 1
+                prepareForLogin()
+            }
+            return
         }
         let action = sample.action(owned: disabledByApp, automatic: automatic && isSupported,
                                    restoring: restoring)
@@ -169,6 +215,8 @@ final class DisplayController {
         CGDisplayRemoveReconfigurationCallback(displayChanged, Unmanaged.passUnretained(self).toOpaque())
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observers.removeAll()
+        for observer in lockObservers { DistributedNotificationCenter.default().removeObserver(observer) }
+        lockObservers.removeAll()
     }
 }
 

@@ -43,3 +43,25 @@ public struct DockFilter {
         return state.connected == 0 || now - since >= 0.6
     }
 }
+
+/// Keep the login screen reachable, including when wake arrives before lock status.
+public struct LoginGuard {
+    private var resumeAfter: TimeInterval = 0
+    private var locked = false
+
+    public init() {}
+
+    public mutating func pause(at now: TimeInterval) {
+        resumeAfter = now + 5
+    }
+
+    public mutating func setLocked(_ value: Bool, at now: TimeInterval) {
+        locked = value
+        pause(at: now)
+    }
+
+    public mutating func allowsOff(sessionReady: Bool, at now: TimeInterval) -> Bool {
+        if !sessionReady { pause(at: now) }
+        return sessionReady && !locked && now >= resumeAfter
+    }
+}
