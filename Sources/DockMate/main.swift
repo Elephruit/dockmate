@@ -115,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func loginSettings() { SMAppService.openSystemSettingsLoginItems() }
     @objc private func about() {
         alert("DockMate", """
-        Copyright © 2026 Elephruit LLC. All rights reserved.
+        Copyright © 2026 Moo Cow Games LLC. All rights reserved.
 
         Reverse when docked changes scrolling for both mouse and trackpad. Auto-off switches off the built-in display. Both restore on unplug or quit.
 

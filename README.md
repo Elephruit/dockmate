@@ -1,7 +1,7 @@
 # DockMate 0.2.2
 
 A menu bar utility for an open MacBook with external monitors.
-Copyright © 2026 Elephruit LLC. All rights reserved.
+Copyright © 2026 Moo Cow Games LLC. All rights reserved.
 
 ## Install DockMate
 
