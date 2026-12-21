@@ -1,4 +1,4 @@
-# DockMate 0.2
+# DockMate 0.2.1
 
 A menu bar utility for an open MacBook with external monitors.
 Copyright © 2026 Elephruit LLC. All rights reserved.
@@ -44,10 +44,10 @@ The build script accepts DOCKMATE_SIGN_IDENTITY. It does not notarize builds.
   SLSConfigureDisplayEnabled. Changes apply to the login session. OS updates
   can break these interfaces. Test the actual Mac and dock before relying on them.
   macOS's headless placeholder is ignored. Other virtual screens may count.
-- DockPower prevents idle display and system sleep while docked. Explicit sleep
-  still works. After failed unplug recovery with an open lid and missing panel
-  slot, it runs /usr/bin/pmset displaysleepnow and requests a wake three seconds
-  later. This fallback is limited to once per 30 seconds.
+- macOS controls idle sleep, display sleep and locking. DockMate never declares
+  user activity or requests a wake. On last unplug it retries direct panel
+  restoration until the display is online. If the Mac is asleep, recovery
+  resumes on normal wake. A locked Mac stays locked.
 - DockMate stores preferences and pending recovery in local.elephruit.DockMate.
   A one-second check covers missed display notifications. No scroll events or
   monitor history are recorded.
@@ -57,8 +57,10 @@ The build script accepts DOCKMATE_SIGN_IDENTITY. It does not notarize builds.
 Test the mouse and trackpad before and after docking. Attach two screens, remove
 one, then unplug the last. Only the last removal should restore both settings.
 Repeat across sleep, wake, and login. Check manual off with and without confirming,
-then test automatic off and manual restore. Quit while docked and verify the
-panel and scrolling return and DockMate disappears from pmset -g assertions.
+then test automatic off and manual restore. While docked, verify that DockMate
+holds no idle sleep assertions with `pmset -g assertions`. Let the display sleep,
+unplug, then wake the Mac normally and check the panel. Quit while docked and
+verify the panel and scrolling return.
 
 If the app quits unexpectedly, reopen it to reconcile the saved settings.
 For a blank panel, close and reopen the lid or reconnect the display. To disable

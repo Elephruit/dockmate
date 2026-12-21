@@ -1,5 +1,5 @@
 import Foundation
-/// One coherent observation drives the display, scrolling and power decisions.
+/// One coherent observation drives display and scrolling decisions.
 public struct DockState: Equatable {
     public let connected: Int
     public let usable: Int

@@ -71,12 +71,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             displayAvailable: displays.isSupported,
             canChangeDisplay: displays.isSupported && (displays.disabledByApp || state?.canDisable == true || state?.panelOn == false),
             confirmingDisplay: displays.awaitingConfirmation,
-            recoveryError: displays.lastError ?? displays.powerError ?? scroll.errorMessage,
+            recoveryError: displays.lastError ?? scroll.errorMessage,
             launchAtLogin: SMAppService.mainApp.status == .enabled,
             loginNeedsApproval: SMAppService.mainApp.status == .requiresApproval
         ))
         popover.contentSize = panel.preferredContentSize
-        statusItem.button?.toolTip = displays.lastError ?? displays.powerError ?? scroll.errorMessage ?? "DockMate — mouse & monitors"
+        statusItem.button?.toolTip = displays.lastError ?? scroll.errorMessage ?? "DockMate — mouse & monitors"
     }
 
     @objc private func toggleScroll() {
@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func keepDisplayOff() { displays.keepOff() }
     @objc private func recoveryError() {
-        alert("DockMate needs attention", displays.lastError ?? displays.powerError ?? scroll.errorMessage ?? "Try turning the built-in display on again.")
+        alert("DockMate needs attention", displays.lastError ?? scroll.errorMessage ?? "Try turning the built-in display on again.")
     }
     @objc private func toggleLogin() {
         do {
@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Reverse when docked changes scrolling for both mouse and trackpad. Auto-off switches off the built-in display. Both restore on unplug or quit.
 
-        DockMate prevents idle sleep while docked. Display and scrolling controls use private macOS interfaces.
+        macOS controls sleep and locking. DockMate never simulates user activity. Display and scrolling controls use private macOS interfaces.
         """)
     }
     @objc private func quit() { NSApp.terminate(nil) }

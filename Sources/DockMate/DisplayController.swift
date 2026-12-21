@@ -4,7 +4,6 @@ import DockMateCore
 final class DisplayController {
     private let hardware = DisplayHardware()
     private let defaults = UserDefaults.standard
-    private let power = DockPower()
     private var filter = DockFilter()
     private var watchdog: Timer?
     private var preview: Timer?
@@ -23,7 +22,6 @@ final class DisplayController {
     var awaitingConfirmation: Bool { preview != nil }
     var disabledByApp: Bool { defaults.bool(forKey: "displayRestorePending") }
     var automatic: Bool { defaults.bool(forKey: "autoOffWhenDocked") }
-    var powerError: String? { power.errorMessage }
 
     func start() {
         guard !running else { return }
@@ -136,10 +134,7 @@ final class DisplayController {
 
         // A settings write must never delay the first unplug recovery attempt.
         defer {
-            if stable {
-                power.update(docked: sample.connected > 0)
-                onDock?(sample.connected > 0)
-            }
+            if stable { onDock?(sample.connected > 0) }
         }
         let action = sample.action(owned: disabledByApp, automatic: automatic && isSupported,
                                    restoring: restoring)
@@ -151,10 +146,6 @@ final class DisplayController {
             nextAttempt = now + 1
             do { try restore() } catch {
                 lastError = error.localizedDescription
-                if sample.connected == 0 && hardware.builtInID == nil {
-                    power.update(docked: false)
-                    power.recoverPanel()
-                }
             }
         case .clearRecovery: finishRestore()
         case .disable:
@@ -175,7 +166,6 @@ final class DisplayController {
         }
         running = false
         watchdog?.invalidate()
-        power.update(docked: false)
         CGDisplayRemoveReconfigurationCallback(displayChanged, Unmanaged.passUnretained(self).toOpaque())
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observers.removeAll()
