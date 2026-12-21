@@ -3,31 +3,22 @@
 A menu bar utility for an open MacBook with external monitors.
 Copyright © 2026 Elephruit LLC. All rights reserved.
 
-## Build and review
+## Install DockMate
 
-Use an Apple silicon Mac with macOS 13 or later and the Xcode command line tools.
-The Swift package has no third-party dependencies. From the source folder, run
+**[Download DockMate 0.2.2 for Apple silicon](https://github.com/Elephruit/dockmate/releases/download/v0.2.2/DockMate-0.2.2-macOS-arm64.zip)** · macOS 13 or later
 
-```sh
-swift test
-./scripts/build-app.sh
-codesign --verify --strict build/DockMate.app
-build/DockMate.app/Contents/MacOS/DockMate --diagnose
-```
+The ZIP contains the compiled app. No Terminal commands or Xcode required.
 
-Quit any previous copy normally. Copy build/DockMate.app to Applications and
-launch it there. Click the monitor icon to select Launch at login. Approve in
-Login Items if requested. Verify the installed copy with
+1. Double-click the ZIP to extract **DockMate.app**.
+2. Quit any running copy of DockMate, then drag the app into **Applications**.
+3. Double-click **DockMate** in Applications. Click the monitor icon in the menu bar to open its controls.
 
-```sh
-/Applications/DockMate.app/Contents/MacOS/DockMate --login-status
-```
+Choose **Auto-off when docked** to switch off the built-in display when an
+external monitor is ready. Choose **Launch at login** to start DockMate
+automatically. Approve it in Login Items if macOS asks.
 
-The installed executable also accepts --enable-login and --disable-login.
-Registration uses SMAppService for this app. There is no separate daemon.
-Local builds are ad hoc signed and unnotarized. For a managed Mac, send the
-source to IT for review and their usual signing and distribution process.
-The build script accepts DOCKMATE_SIGN_IDENTITY. It does not notarize builds.
+The download is ad hoc signed and has not been notarized by Apple. macOS may
+block the first launch. On a managed Mac, ask IT to approve the app if needed.
 
 ## Behavior and system access
 
@@ -74,3 +65,27 @@ automatic shutoff and request restoration directly, run
 
 To remove DockMate, turn off Launch at login, quit normally, and remove the app.
 Check Natural Scrolling in System Settings if the app could not restore it.
+
+## For developers and IT
+
+<details>
+<summary>Build from source and verify the app (optional)</summary>
+
+Install the Xcode command line tools. The Swift package has no third-party
+dependencies. Run these commands from the source folder.
+
+```sh
+swift test
+./scripts/build-app.sh
+build/DockMate.app/Contents/MacOS/DockMate --diagnose
+```
+
+The build script signs the app and checks its signature with
+`codesign --verify --strict`. It accepts `DOCKMATE_SIGN_IDENTITY` for signing
+and does not notarize builds.
+
+Login registration uses SMAppService for this app. There is no separate daemon.
+The installed executable accepts `--login-status`, `--enable-login` and
+`--disable-login`.
+
+</details>
